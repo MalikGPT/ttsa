@@ -1,12 +1,16 @@
 // Fish Audio helper for Render. Your key lives only in Render's Environment page.
 const http = require("http");
 
+// The free Fish model (Fish told us to use this one). Change it here if Fish renames it.
+const FISH_MODEL = "s2.1-pro-free";
+
 const KEY = (process.env.FISH_API_KEY || "").trim();
 const ALLOWED = (process.env.ALLOWED_VOICES || "")
   .split(",").map((s) => s.trim()).filter(Boolean);
 const PORT = process.env.PORT || 8090;
 
-console.log("Starting helper. Key set:", KEY ? "yes (" + KEY.length + " characters)" : "NO",
+console.log("Starting helper. Model:", FISH_MODEL,
+  "| Key set:", KEY ? "yes (" + KEY.length + " characters)" : "NO",
   "| Voices allowed:", ALLOWED.length);
 
 const CORS = {
@@ -15,7 +19,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
-// Safety limit so strangers cannot burn your free credit: 20 voices per minute.
+// Safety limit so strangers cannot burn your free allowance: 20 voices per minute.
 let windowStart = Date.now();
 let used = 0;
 function allowed() {
@@ -31,7 +35,7 @@ async function askFish(text, voice) {
     headers: {
       "Authorization": "Bearer " + KEY,
       "Content-Type": "application/json",
-      "model": "s2-pro",
+      "model": FISH_MODEL,
     },
     body: JSON.stringify({
       text: String(text).slice(0, 300),
@@ -51,7 +55,7 @@ async function askFish(text, voice) {
 // Plain-language meaning of Fish's answer.
 function explain(status) {
   if (status === 401) return "Fish does not accept the API key. Make a new key and paste it into FISH_API_KEY on Render.";
-  if (status === 402) return "Your Fish Audio account has no credit left.";
+  if (status === 402) return "Fish says there is not enough credit for this model. The helper uses the free model " + FISH_MODEL + ". If this keeps happening, Fish may have changed the free model, so read the reason above.";
   if (status === 429) return "Too many requests to Fish too quickly. Wait a minute.";
   if (status === 400 || status === 404 || status === 422) return "Fish does not like the request or this voice. Try another voice ID.";
   return "Fish had a problem. Check the reason above.";
@@ -80,7 +84,7 @@ http.createServer(async (req, res) => {
 
     try {
       const r = await askFish("This is a test.", voice);
-      if (r.ok) return res.end("WORKING! Fish made audio for voice " + voice + ".");
+      if (r.ok) return res.end("WORKING! Fish made audio for voice " + voice + " using model " + FISH_MODEL + ".");
       return res.end(
         "Fish refused the request.\nStatus: " + r.status +
         "\nVoice: " + voice +
